@@ -26,8 +26,9 @@ interface Block {
 /** A line looks tabular when it has two or more wide gaps, or pipes. */
 function isTableLine(line: string): boolean {
   const wideGaps = (line.match(/ {3,}/g) || []).length;
+  const tabs = (line.match(/\t/g) || []).length;
   const pipes = (line.match(/\|/g) || []).length;
-  return wideGaps >= 2 || pipes >= 2;
+  return wideGaps + tabs >= 2 || pipes >= 2;
 }
 
 function looksLikeTable(block: string): boolean {
@@ -87,8 +88,9 @@ function splitProse(block: string, maxChars: number): string[] {
 
 /**
  * Page-aware chunking: blocks are packed up to maxChars, tables are never cut
- * mid-row, and each chunk keeps the page it started on so a citation can say
- * "page 7" instead of "somewhere in the document".
+ * mid-row (and never given a text overlap, which would corrupt their columns),
+ * and each chunk keeps the page it started on so a citation can say "page 7"
+ * instead of "somewhere in the document".
  */
 export function chunkDocument(pages: PageText[], options: ChunkOptions = {}): Chunk[] {
   const { maxChars, minChars, overlapChars } = { ...DEFAULTS, ...options };
@@ -111,9 +113,13 @@ export function chunkDocument(pages: PageText[], options: ChunkOptions = {}): Ch
         table: bufferTable,
         flagged: detectInjection(text),
       });
-      const tail = text.slice(-overlapChars);
-      const boundary = tail.search(/[.!?\n]/);
-      overlap = boundary > -1 ? tail.slice(boundary + 1).trim() : "";
+      if (bufferTable) {
+        overlap = "";
+      } else {
+        const tail = text.slice(-overlapChars);
+        const boundary = tail.search(/[.!?\n]/);
+        overlap = boundary > -1 ? tail.slice(boundary + 1).trim() : tail.trim();
+      }
       buffer = "";
       bufferTable = false;
     };
@@ -127,10 +133,12 @@ export function chunkDocument(pages: PageText[], options: ChunkOptions = {}): Ch
           : [block.text];
 
       for (const piece of pieces) {
-        const candidate = buffer ? `${buffer}\n\n${piece}` : `${overlap ? `${overlap}\n\n` : ""}${piece}`;
+        const carry = block.table ? "" : overlap;
+        const candidate = buffer ? `${buffer}\n\n${piece}` : carry ? `${carry}\n\n${piece}` : piece;
         if (candidate.length > maxChars && buffer.trim().length >= minChars) {
           flush();
-          buffer = `${overlap ? `${overlap}\n\n` : ""}${piece}`;
+          const nextCarry = block.table ? "" : overlap;
+          buffer = nextCarry ? `${nextCarry}\n\n${piece}` : piece;
           bufferTable = block.table;
         } else {
           buffer = candidate;

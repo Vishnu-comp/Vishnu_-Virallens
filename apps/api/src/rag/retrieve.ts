@@ -81,7 +81,7 @@ export async function retrieve(
            FROM chunks_fts f
            JOIN chunks c ON c.rowid = f.rowid
            JOIN documents d ON d.id = c.document_id
-          WHERE f MATCH ? AND c.user_id = ? AND d.superseded_at IS NULL AND d.status = 'ready'
+          WHERE chunks_fts MATCH ? AND c.user_id = ? AND d.superseded_at IS NULL AND d.status = 'ready'
           ORDER BY bm25(chunks_fts)
           LIMIT ?`,
       )

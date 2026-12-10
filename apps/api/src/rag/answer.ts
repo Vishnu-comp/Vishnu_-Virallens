@@ -102,8 +102,10 @@ export const SYSTEM_PROMPT = [
 export function buildPrompt(question: string, chunks: RetrievedChunk[]): string {
   const sources = chunks
     .map((chunk, index) => {
-      const pages = chunk.page === chunk.pageEnd ? `page ${chunk.page}` : `pages ${chunk.page}-${chunk.pageEnd}`;
-      return `<source id="${index + 1}" title="${chunk.title}" version="${chunk.version}" ${pages.replace(" ", '="')}">\n${chunk.text}\n</source>`;
+      const pageAttr =
+        chunk.page === chunk.pageEnd ? `page="${chunk.page}"` : `pages="${chunk.page}-${chunk.pageEnd}"`;
+      const title = chunk.title.replace(/"/g, "'");
+      return `<source id="${index + 1}" title="${title}" version="${chunk.version}" ${pageAttr}>\n${chunk.text}\n</source>`;
     })
     .join("\n\n");
   return `QUESTION: ${question}\n\nSOURCES:\n${sources}`;
@@ -217,7 +219,8 @@ export async function answerQuestion(input: AskInput): Promise<AnswerResult> {
   }
 
   if (!llm) {
-    return { ...extractiveAnswer(question, chunks), warnings: [...warnings, ...extractiveAnswer(question, chunks).warnings.slice(1)] };
+    const fallback = extractiveAnswer(question, chunks);
+    return { ...fallback, warnings: [...warnings, ...fallback.warnings] };
   }
 
   let raw = "";

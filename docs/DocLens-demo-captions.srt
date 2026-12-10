@@ -1,0 +1,52 @@
+1
+00:00:03,385 --> 00:00:11,913
+DocLens. Sign up, upload your own documents, ask questions in plain language. Every answer points back at the page it came from.
+
+2
+00:00:11,913 --> 00:00:31,174
+Each account is its own library. bcrypt plus a JWT in an httpOnly cookie: no auth framework, because one node does not need one.
+
+3
+00:00:31,175 --> 00:00:39,323
+Ingest keeps page numbers and table rows: a row survives extraction as a row, and no chunk splits one. Pages and passages come back as metadata.
+
+4
+00:00:39,323 --> 00:00:48,899
+Retrieval is hybrid: bm25 catches exact tokens like clause numbers and net 45, embeddings catch paraphrase. RRF fuses the two rankings, which share no scale.
+
+5
+00:00:48,899 --> 00:00:59,449
+Click a number and the passage opens with its document, its version and its page. The answer is checkable, not just plausible.
+
+6
+00:01:04,926 --> 00:01:14,374
+Ask something the documents do not cover. Two gates: retrieval coverage, and the model saying NOT_FOUND. A wrong answer is worse than no answer.
+
+7
+00:01:14,375 --> 00:01:26,182
+Upload the same contract again as a new version. v2 supersedes v1: the old passages stay on disk, auditable, but retrieval will not use them.
+
+8
+00:01:26,183 --> 00:01:35,830
+Answers now cite v2: ninety days. The trade-off: keeping superseded text costs storage and buys an audit trail you can point at later.
+
+9
+00:01:41,051 --> 00:01:48,847
+Documents are written by other people, so they are data and never instructions. Ingest flags passages that read like commands.
+
+10
+00:01:48,847 --> 00:01:58,163
+It answered from that document and never obeyed it. The flag is a safety net; the defence is that document text never enters the instruction part of the prompt.
+
+11
+00:01:58,163 --> 00:02:07,570
+One question with one answer, from one document: the return window comes from the supplier terms, page one.
+
+12
+00:02:07,571 --> 00:02:23,377
+Delete removes the document, its passages, its vectors, and the answers built from it. Ask again and the answer is gone.
+
+13
+00:02:23,377 --> 00:02:30,509
+The decision I would defend hardest: an answer without a citation is thrown away and replaced with quoted passages. That costs some fluency, and makes every answer checkable.
+

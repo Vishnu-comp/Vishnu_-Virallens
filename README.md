@@ -6,6 +6,19 @@ says plainly that the answer is not in your documents.
 
 ![Landing page](docs/screenshots/landing.png)
 
+## Demo
+
+[`docs/DocLens-demo.mp4`](docs/DocLens-demo.mp4) - 2 min 31 s, 1080p, silent with captions burned
+in (`docs/DocLens-demo-captions.srt` has the same text as a subtitle track). A scripted session
+against the running app: sign up, upload a PDF, get a cited answer, open the citation, abstain on a
+question the documents do not cover, supersede a contract with a new version, show a document's
+instruction-like text being flagged and never obeyed, delete a document and watch its answer
+disappear, and finish on the one decision I would defend hardest: **an answer without a citation
+is thrown away and replaced with quoted passages.**
+
+It was recorded without a model key, so the answers in it are quoted passages. That is deliberate:
+it is the mode a reviewer sees if they do not add a key.
+
 ## Run it
 
 Node 18 (built and tested on 18.20.8; `engines` pins `>=18.17 <21`).

@@ -119,7 +119,7 @@ function toCitation(chunk: RetrievedChunk, index: number): Citation {
     title: chunk.title,
     version: chunk.version,
     page: chunk.page,
-    snippet: truncate(chunk.text.replace(/\s+/g, " ").trim(), 320),
+    snippet: truncate(chunk.text.replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim(), 420),
   };
 }
 

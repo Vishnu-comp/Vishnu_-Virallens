@@ -14,7 +14,7 @@ function metaLine(document: ApiDocument): string {
   const parts = [`v${document.version}`];
   if (document.status === "ready") {
     parts.push(`${document.pages} ${document.pages === 1 ? "page" : "pages"}`);
-    parts.push(`${document.chunks} passages`);
+    parts.push(`${document.chunks} ${document.chunks === 1 ? "passage" : "passages"}`);
   }
   if (document.status === "failed") parts.push("failed");
   if (document.status === "processing") parts.push("processing");

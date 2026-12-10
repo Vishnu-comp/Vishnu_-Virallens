@@ -33,7 +33,7 @@ function titleFromFilename(filename: string): string {
  */
 export async function ingestDocument(input: IngestInput): Promise<DocumentRow> {
   const { db, embedder, userId, filename, mime, buffer, storageDir } = input;
-  const title = titleFromFilename(filename);
+  let title = titleFromFilename(filename);
   let docKey = slugify(filename);
 
   if (input.replacesDocumentId) {
@@ -42,6 +42,8 @@ export async function ingestDocument(input: IngestInput): Promise<DocumentRow> {
       .get(input.replacesDocumentId, userId) as DocumentRow | undefined;
     if (!target) throw new Error("The document you asked to replace no longer exists.");
     docKey = target.doc_key;
+    // A new revision keeps the original title so the library reads as one document.
+    title = target.title;
   }
 
   const previous = db

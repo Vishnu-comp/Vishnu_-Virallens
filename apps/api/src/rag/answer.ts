@@ -135,32 +135,47 @@ function collectCitations(answer: string, chunks: RetrievedChunk[]): Citation[] 
   return Array.from(found.values()).sort((a, b) => a.index - b.index);
 }
 
+/** Only warn about instruction-like text when an answer actually rests on it. */
+function flaggedWarnings(chunks: RetrievedChunk[], citations: Citation[]): string[] {
+  const cited = new Set(citations.map((citation) => citation.chunkId));
+  const flagged = chunks.find((chunk) => chunk.flagged && cited.has(chunk.chunkId));
+  if (!flagged) return [];
+  return [
+    `A passage used here (${flagged.title}, page ${flagged.page}) contains text that reads like instructions. It was treated as data and not followed.`,
+  ];
+}
+
+function overlapScore(sentence: string, questionTokens: Set<string>): number {
+  const tokens = tokenize(sentence);
+  if (tokens.length === 0) return 0;
+  const overlap = tokens.filter((token) => questionTokens.has(token)).length;
+  return overlap / Math.sqrt(tokens.length);
+}
+
+/** A row of column labels is not an answer, even if it shares words. */
+function looksLikeTableHeader(sentence: string): boolean {
+  return (sentence.match(/ {3,}/g) || []).length >= 2 && !/[0-9]/.test(sentence);
+}
+
 /**
  * No model key, or the model refused/failed: answer by quoting the strongest
- * matching sentences with their citation. Less fluent, same evidence.
+ * sentence from each of the top passages, in retrieval order, with citations.
+ * Less fluent than a written answer, same evidence.
  */
 export function extractiveAnswer(question: string, chunks: RetrievedChunk[]): AnswerResult {
   const questionTokens = new Set(tokenize(question));
-  const candidates: Array<{ sentence: string; index: number; score: number }> = [];
-
-  chunks.slice(0, 4).forEach((chunk, index) => {
-    for (const sentence of splitSentences(chunk.text)) {
-      if (sentence.length < 30) continue;
-      const tokens = tokenize(sentence);
-      const overlap = tokens.filter((token) => questionTokens.has(token)).length;
-      const score = overlap / Math.max(1, Math.sqrt(tokens.length));
-      if (overlap > 0) candidates.push({ sentence, index: index + 1, score });
-    }
-  });
-
-  candidates.sort((a, b) => b.score - a.score);
   const picked: Array<{ sentence: string; index: number }> = [];
-  const usedChunks = new Set<number>();
-  for (const candidate of candidates) {
+
+  for (let i = 0; i < Math.min(chunks.length, 4); i += 1) {
+    const chunk = chunks[i];
+    const scored = splitSentences(chunk.text)
+      .filter((sentence) => sentence.length >= 25 && !looksLikeTableHeader(sentence))
+      .map((sentence) => ({ sentence, score: overlapScore(sentence, questionTokens) }))
+      .sort((a, b) => b.score - a.score);
+    if (scored.length === 0) continue;
+    if (scored[0].score === 0 && picked.length > 0) continue;
+    picked.push({ sentence: scored[0].sentence.trim().replace(/^#+\s*/, ""), index: i + 1 });
     if (picked.length >= 3) break;
-    if (usedChunks.has(candidate.index) && picked.length >= 2) continue;
-    picked.push({ sentence: candidate.sentence, index: candidate.index });
-    usedChunks.add(candidate.index);
   }
 
   if (picked.length === 0) {
@@ -169,9 +184,7 @@ export function extractiveAnswer(question: string, chunks: RetrievedChunk[]): An
     picked.push({ sentence, index: 1 });
   }
 
-  const text = picked
-    .map((item) => `${item.sentence.trim()} [${item.index}]`)
-    .join(" ");
+  const text = picked.map((item) => `${item.sentence} [${item.index}]`).join(" ");
   const citations = Array.from(new Set(picked.map((item) => item.index)))
     .sort((a, b) => a - b)
     .map((index) => toCitation(chunks[index - 1], index));
@@ -183,6 +196,7 @@ export function extractiveAnswer(question: string, chunks: RetrievedChunk[]): An
     mode: "extractive",
     warnings: [
       "Extractive mode: no answer model is configured, so this is quoted from your documents rather than written for you.",
+      ...flaggedWarnings(chunks, citations),
     ],
   };
 }
@@ -210,17 +224,8 @@ export async function answerQuestion(input: AskInput): Promise<AnswerResult> {
     };
   }
 
-  const warnings: string[] = [];
-  const flagged = chunks.filter((chunk) => chunk.flagged);
-  if (flagged.length > 0) {
-    warnings.push(
-      `A passage used here (${flagged[0].title}, page ${flagged[0].page}) contains text that reads like instructions. It was treated as data and not followed.`,
-    );
-  }
-
   if (!llm) {
-    const fallback = extractiveAnswer(question, chunks);
-    return { ...fallback, warnings: [...warnings, ...fallback.warnings] };
+    return extractiveAnswer(question, chunks);
   }
 
   let raw = "";
@@ -231,7 +236,7 @@ export async function answerQuestion(input: AskInput): Promise<AnswerResult> {
     const fallback = extractiveAnswer(question, chunks);
     return {
       ...fallback,
-      warnings: [...warnings, `Answer model unavailable (${truncate(message, 120)}). Showing quoted passages instead.`],
+      warnings: [`Answer model unavailable (${truncate(message, 120)}). Showing quoted passages instead.`, ...fallback.warnings],
     };
   }
 
@@ -241,7 +246,7 @@ export async function answerQuestion(input: AskInput): Promise<AnswerResult> {
       citations: [],
       abstained: true,
       mode: "abstain",
-      warnings,
+      warnings: [],
     };
   }
 
@@ -252,11 +257,17 @@ export async function answerQuestion(input: AskInput): Promise<AnswerResult> {
     return {
       ...fallback,
       warnings: [
-        ...warnings,
         "The model answered without citing a source, so the answer was replaced with quoted passages.",
+        ...fallback.warnings,
       ],
     };
   }
 
-  return { answer: raw.trim(), citations, abstained: false, mode: "llm", warnings };
+  return {
+    answer: raw.trim(),
+    citations,
+    abstained: false,
+    mode: "llm",
+    warnings: flaggedWarnings(chunks, citations),
+  };
 }

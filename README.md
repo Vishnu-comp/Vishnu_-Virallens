@@ -61,7 +61,8 @@ in the workspace shows which mode you are in.
                     └────────────────────────────────────────────────────┘
 ```
 
-Ingest: PDF (pdf.js, page by page), DOCX (mammoth), TXT/MD. Pages keep their number and their
+Ingest: PDF (pdf-parse, which is pdf.js underneath, rendered one page at a time), DOCX (mammoth),
+TXT/MD. Pages keep their number and their
 horizontal gaps, so a table row survives extraction as a row. The chunker packs blocks up to
 ~1100 characters, never splits a table row, never puts a text overlap on a table, and stamps
 every chunk with the page it started on.
@@ -161,7 +162,7 @@ store.
 apps/api/src
   auth.ts             signup / login / session cookie / rate limit
   db.ts               schema, FTS5 triggers, cascade deletes
-  ingest/extract.ts   pdf.js page-by-page, mammoth, text
+  ingest/extract.ts   pdf-parse page by page, mammoth, text
   ingest/chunk.ts     page- and table-aware chunking
   ingest/embed.ts     local hashed embedder + OpenAI embedder
   ingest/index.ts     pipeline, versioning, delete purge
